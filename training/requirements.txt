@@ -11,6 +11,5 @@ scipy
 numpy
 jiwer
 sacrebleu
-kokoro>=0.9
-misaki[en]
 pillow
+matplotlib

@@ -30,6 +30,7 @@ class Row:
     target: str
     group: str           # speech / dictation (for reporting)
     context: str | None = None
+    seconds: float = 0.0
 
 
 def read_jsonl(path) -> list[dict]:
@@ -38,11 +39,37 @@ def read_jsonl(path) -> list[dict]:
 
 
 def load_rows(speech: str, dictation: str, split: str) -> list[Row]:
-    rows = [Row(r["audio"], "transcript", r["text"], "speech") for r in read_jsonl(Path(speech) / f"{split}.jsonl")]
+    rows = [Row(r["audio"], "transcript", r["text"], "speech", seconds=r.get("seconds", 0))
+            for r in read_jsonl(Path(speech) / f"{split}.jsonl")]
     for r in read_jsonl(Path(dictation) / f"{split}.jsonl"):
-        rows.append(Row(r["audio"], "transcript", r["spoken"], "dictation"))
-        rows.append(Row(r["audio"], "instruction", r["written"], "dictation"))
+        rows.append(Row(r["audio"], "transcript", r["spoken"], "dictation", seconds=r.get("seconds", 0)))
+        rows.append(Row(r["audio"], "instruction", r["written"], "dictation", seconds=r.get("seconds", 0)))
     return rows
+
+
+class LengthGroupedBatches(torch.utils.data.Sampler):
+    """Batches of similar length (less padding = less wasted GPU time), in random order, new each epoch."""
+
+    def __init__(self, rows: list[Row], batch: int, seed=0, mega=64):
+        # rough length: the instruction prompt adds ~800 tokens, about as much as 27 s of audio
+        self.keys = [r.seconds + (27 if r.task == "instruction" else 0) for r in rows]
+        self.batch, self.seed, self.mega, self.epoch = batch, seed, mega, 0
+
+    def __iter__(self):
+        rng = random.Random(self.seed + self.epoch)
+        idx = list(range(len(self.keys)))
+        rng.shuffle(idx)
+        batches = []
+        step = self.batch * self.mega
+        for s in range(0, len(idx), step):
+            chunk = sorted(idx[s:s + step], key=self.keys.__getitem__)
+            batches += [chunk[i:i + self.batch] for i in range(0, len(chunk) - self.batch + 1, self.batch)]
+        rng.shuffle(batches)
+        self.epoch += 1
+        return iter(batches)
+
+    def __len__(self):
+        return len(self.keys) // self.batch
 
 
 def ste_verbs(path="ste_dictionary.csv") -> list[str]:

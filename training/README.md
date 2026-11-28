@@ -19,14 +19,14 @@ The original Gemma 4 E2B model is already good at normal speech. It makes more m
 
 | Step | What happens | Script |
 |---|---|---|
-| 1. Real speech | Download ~150 hours of real English speech with correct transcripts: people reading books (LibriTTS-R) and politicians speaking with many accents (VoxPopuli). | `prepare_speech.py` |
-| 2. Coding requests | No dataset exists of "messy spoken coding request → clean instruction", so a large model (Gemma 4 31B) writes thousands of them. They cover 40 tech stacks, 30 kinds of tasks and 10 speaking styles (rambling, changing your mind, buzzwords...). | `make_dictation.py` |
-| 3. Give them voices | A text-to-speech model (Kokoro) reads each request aloud with one of 24 voices (American and British, men and women) at different speeds. | `speak_dictation.py` |
+| 1. Real speech | Download up to 120,000 clips (~200 hours) of real English speech with correct transcripts: people reading books (LibriTTS-R) and politicians speaking with many accents (VoxPopuli). | `prepare_speech.py` |
+| 2. Coding requests | No dataset exists of "messy spoken coding request → clean instruction", so a large model (Gemma 4 31B) writes about 20,000 of them in 90 minutes. They cover 40 tech stacks, 30 kinds of tasks and 10 speaking styles (rambling, changing your mind, buzzwords...). | `make_dictation.py` |
+| 3. Give them voices | A text-to-speech model (Kokoro) reads each request aloud with one of 24 voices (American and British, men and women) at different speeds. 6 copies run at once on the GPU. | `speak_dictation.py` |
 | 4. Every volume | Each time a clip is used, it is changed at random to sound **whispered, very quiet, quiet, noisy, phone-like or shouted**. Then it goes through the exact same volume normalizer the app uses, so the model learns on what the app really sends it. | `augment.py` |
 | 5. Test the original model | Measure the original model first, so we can prove the improvement. | `evaluate.py` |
-| 6. Train | **LoRA** fine-tuning: we add small extra weights (27M, about 0.5% of the model) to the text layers and the audio encoder, and train only those. The original model stays frozen. The model is graded only on its answer, not on the prompt. | `train.py` |
+| 6. Train | **LoRA** fine-tuning: we add small extra weights (27M, about 0.5% of the model) to the text layers and the audio encoder, and train only those. The original model stays frozen. The model is graded only on its answer, not on the prompt. Before training, short test runs pick the fastest batch size that fits in the GPU's 192 GB. Clips of similar length are batched together so little time is wasted on padding. | `train.py` |
 | 7. Test the new model | The same test as step 5, on the same clips. | `evaluate.py` |
-| 8. Publish | Merge the extra weights into the model and upload it to Hugging Face with the results. The model goes public **only if it beats the original**. | `publish.py` |
+| 8. Publish | Merge the extra weights into the model and upload it to Hugging Face with before/after charts and example outputs. Three versions: full weights, **int4 weights for running locally** on an 8 GB GPU, and the small adapter. The model goes public **only if it beats the original**. | `publish.py`, `charts.py` |
 
 ## How a training example looks
 
@@ -59,15 +59,27 @@ For the transcript task the prompt asks for the words instead, and the answer is
 | Numbers kept | Share of numbers (status codes, sizes...) that appear in the output. | higher |
 | Filler words left | "um", "like", "basically"... left in instructions, per 100 instructions. | lower |
 
-Results are written to `runs/stevox/RESULTS.md` and to the Hugging Face model card.
+Results are written to `runs/stevox/RESULTS.md` and to the Hugging Face model card, with charts made by `charts.py`.
+
+## Watching it while it trains
+
+* **Every hour** a small accuracy check runs on the same held-out clips: transcript errors at normal volume, very quiet
+  and whisper, plus instruction quality. The first check runs before any training, so you see the starting point.
+* **Every hour** a report email arrives with the step, loss, speed, GPU memory, the accuracy checks and the time left
+  (`cloud/report.py`). All logs are also copied to a private Hugging Face repo, so nothing is lost if the server goes.
 
 ## Where it runs and what it costs
 
-One **AMD Instinct MI300X** (192 GB) GPU rented from the AMD Developer Cloud at **$1.99 per hour**. The whole run
+One **AMD Instinct MI300X** (192 GB GPU memory, 20 CPUs, 240 GB RAM) rented from the AMD Developer Cloud at
+**$1.99 per hour**, using PyTorch on **ROCm** (AMD's version of CUDA). The whole run
 takes about 10 hours, so about **$20**, with a hard cap of 12 hours (about $24).
 
 The server **deletes itself** when the run ends, whether it succeeded or failed. A separate watchdog on the server
-also deletes it at the cap, even if everything else hangs. Progress emails are sent at each step.
+also deletes it at the cap, even if everything else hangs.
+
+Two things specific to AMD GPUs, learned the hard way: the text-to-speech model needs Python 3.12, so it runs in its
+own small environment (`requirements-tts.txt`); and its LSTM layers must skip MIOpen (AMD's cuDNN), whose kernels
+fail to build for it on this setup.
 
 ```bat
 :: from the project folder, on Windows
@@ -103,7 +115,10 @@ python -m training.publish
 | `train.py` | LoRA fine-tuning, stops at a deadline |
 | `evaluate.py` | Scores a model at every volume level |
 | `publish.py` | Compares, merges, writes the model card, uploads |
+| `charts.py` | Before/after charts and the training-progress chart |
 | `cloud/launch.py` | Rents the GPU server, starts the run, arms the self-delete |
 | `cloud/run.sh` | The full run on the server |
 | `cloud/notify.py` | Progress emails and self-delete |
+| `cloud/report.py` | The hourly report (progress, loss, accuracy checks) |
+| `cloud/check_tts.sh` | 30-second check that the voices work on the server |
 | `smoke_local.py` | Fast local check |

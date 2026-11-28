@@ -1,0 +1,6 @@
+# Text-to-speech only. Kokoro needs Python <= 3.12, so it gets its own environment (see cloud/run.sh).
+kokoro>=0.9
+misaki[en]
+soundfile
+scipy
+numpy

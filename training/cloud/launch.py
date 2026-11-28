@@ -64,7 +64,7 @@ def api(method, path, token, body=None):
 
 
 def ssh(ip, cmd, check=True, capture=False):
-    args = ["ssh", "-p", PORT, "-o", "StrictHostKeyChecking=accept-new", "-o", "ServerAliveInterval=30", "-o", "ConnectTimeout=15", "-o", "BatchMode=yes",
+    args = ["ssh", "-n", "-p", PORT, "-o", "StrictHostKeyChecking=accept-new", "-o", "ServerAliveInterval=30", "-o", "ConnectTimeout=15", "-o", "BatchMode=yes",
             f"root@{ip}", cmd]
     r = subprocess.run(args, capture_output=capture, text=True)
     if check and r.returncode:
@@ -132,13 +132,15 @@ def start(a):
         ssh(ip, "chmod 600 /root/secrets.env")
         scp(ip, tar, "/root/stevox.tgz")
     wait = max(60, cap_end - int(time.time()))
-    ssh(ip, f"mkdir -p {REMOTE} && tar xzf /root/stevox.tgz -C {REMOTE} && "
-            f"nohup setsid bash -c 'sleep {wait}; python3 {REMOTE}/training/cloud/notify.py destroy \"hard cap reached\"' "
-            f"> /root/watchdog.log 2>&1 < /dev/null &")
+    armed = ssh(ip, "pgrep -f '[n]otify.py destroy' >/dev/null", check=False) == 0
+    ssh(ip, f"mkdir -p {REMOTE} && tar xzf /root/stevox.tgz -C {REMOTE}")
+    if not armed:
+      ssh(ip, f"setsid -f bash -c 'sleep {wait}; python3 {REMOTE}/training/cloud/notify.py destroy \"hard cap reached\"' "
+            f"> /root/watchdog.log 2>&1 < /dev/null")
     print(f"watchdog armed: server deletes itself in {wait / 3600:.1f} h")
     # 2) the pipeline, in whichever environment has GPU PyTorch
     host_torch = ssh(ip, "python3 -c 'import torch; assert torch.cuda.is_available()'", check=False) == 0
-    run = f"cd {REMOTE} && CAP_END={cap_end} STEVOX_SECRETS=/root/secrets.env nohup setsid bash training/cloud/run.sh > /root/run.log 2>&1 < /dev/null &"
+    run = f"cd {REMOTE} && CAP_END={cap_end} STEVOX_SECRETS=/root/secrets.env setsid -f bash training/cloud/run.sh > /root/run.log 2>&1 < /dev/null"
     if host_torch:
         ssh(ip, run)
         print("pipeline started on the host")

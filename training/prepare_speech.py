@@ -13,6 +13,7 @@ import argparse
 import io
 import json
 import os
+import time
 from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
 
@@ -36,6 +37,9 @@ def decode(audio: dict) -> np.ndarray:
     if x.ndim > 1:
         x = x.mean(1)
     return _resample(x, sr, SR) if sr != SR else x
+
+
+STOP_AT = float("inf")  # unix time: stop downloading (keep what we have)
 
 
 def take(src, split, n, out_dir: Path, tag, min_s=1.5, max_s=25.0, skip_speakers=frozenset()):
@@ -66,7 +70,7 @@ def take(src, split, n, out_dir: Path, tag, min_s=1.5, max_s=25.0, skip_speakers
                 rows += [x for x in pool.map(work, batch) if x]
                 batch = []
                 print(f"  {src}/{split}: {len(rows)}/{n}", flush=True)
-                if len(rows) >= n:
+                if len(rows) >= n or time.time() > STOP_AT:
                     break
         if batch and len(rows) < n:
             rows += [x for x in pool.map(work, batch) if x]
@@ -78,7 +82,9 @@ def main():
     ap.add_argument("--out", type=Path, default=Path("data/speech"))
     ap.add_argument("--train", type=int, default=30000)
     ap.add_argument("--test", type=int, default=300, help="clips per test set")
+    ap.add_argument("--minutes", type=float, default=0, help="stop downloading training clips after this long")
     a = ap.parse_args()
+    global STOP_AT
     test, train = [], []
     for src in ("libritts_r", "voxpopuli", "voxpopuli_accented"):
         try:
@@ -86,17 +92,25 @@ def main():
         except Exception as e:
             print(f"test set {src} skipped: {e}", flush=True)
     test_speakers = frozenset(r["speaker"] for r in test)
-    for src, share in SHARE.items():
-        n = int(a.train * share)
+    if a.minutes:
+        STOP_AT = time.time() + a.minutes * 60
+
+    def one_source(src, share):
+        got_all, n = [], int(a.train * share)
         for split in SOURCES[src][2]:
-            if n <= 0:
+            if n <= 0 or time.time() > STOP_AT:
                 break
             try:
                 got = take(src, split, n, a.out / "train", "train", skip_speakers=test_speakers)
-                train += got
+                got_all += got
                 n -= len(got)
             except Exception as e:
                 print(f"train {src}/{split} skipped: {e}", flush=True)
+        return got_all
+
+    with ThreadPoolExecutor(max_workers=len(SHARE)) as pool:  # both sources download at the same time
+        for got in pool.map(lambda kv: one_source(*kv), SHARE.items()):
+            train += got
     for name, rows in (("train", train), ("test", test)):
         with open(a.out / f"{name}.jsonl", "w", encoding="utf-8") as f:
             for r in rows:
@@ -104,7 +118,7 @@ def main():
     hours = sum(r["seconds"] for r in train) / 3600
     print(f"train: {len(train)} clips, {hours:.1f} h | test: {len(test)} clips "
           f"({', '.join(sorted({r['source'] for r in test}))})", flush=True)
-    if len(train) < 1000:
+    if len(train) < min(1000, a.train // 2):
         raise SystemExit("too little speech data")
 
 

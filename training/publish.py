@@ -62,11 +62,35 @@ From one audio clip of English speech it can write:
 
 It was trained to work at every volume: whispering, very quiet, normal, noisy, phone-quality and shouting.
 
-## Results (clips the model never saw in training)
+## Files: pick the one for your setup
+
+| Folder | What it is | Size | Use it for |
+|---|---|---|---|
+| `/` (this folder) | merged weights, bfloat16 | ~10 GB | Hugging Face `transformers`, more training |
+| `int4/` | stevox int4 (W4G64) weights | ~1.7 GB GPU + mmap embeddings | **running locally on a small GPU** with the stevox app (RTX 4060, 8 GB) |
+| `adapter/` | the LoRA adapter only | ~110 MB | applying on top of the original Gemma 4 E2B with `peft` |
+
+## Before and after (clips the model never saw in training)
+
+Same audio clips, same volume changes, both models. Test speakers and test voices never appear in training.
+
+![Transcript errors on real speech](charts/wer_speech.png)
+
+![Transcript errors on coding dictation](charts/wer_dictation.png)
+
+![Instruction quality](charts/instruction_chrf.png)
+
+![Training progress](charts/training.png)
+
+### All numbers
 
 {table}
 
-Lower WER means fewer wrong words. The test speakers and voices never appear in the training data.
+Lower WER means fewer wrong words. chrF measures how close the instruction is to the reference (higher is better).
+
+### Examples: what each model wrote for the same clip
+
+{samples}
 
 ## How it was trained (simple version)
 
@@ -135,7 +159,13 @@ def main():
     for f in ("eval_base.json", "eval_tuned.json", "train_log.jsonl"):
         if (a.run / f).exists():
             shutil.copy(a.run / f, out / "adapter" / f)
-    (out / "README.md").write_text(CARD.format(table=tbl, speech_hours=speech_h, dict_pairs=dict_n), encoding="utf-8")
+    from .charts import make_all, sample_table, training_curve
+    make_all(a.run / "eval_base.json", a.run / "eval_tuned.json", out / "charts")
+    if (a.run / "train_log.jsonl").exists():
+        training_curve(a.run / "train_log.jsonl", out / "charts" / "training.png")
+    samples = sample_table(a.run / "eval_base.json", a.run / "eval_tuned.json", n=8)
+    (out / "README.md").write_text(CARD.format(table=tbl, samples=samples, speech_hours=speech_h, dict_pairs=dict_n),
+                                   encoding="utf-8")
 
     from huggingface_hub import HfApi
     api = HfApi(token=os.environ["HF_TOKEN"])

@@ -32,8 +32,13 @@ def main():
     ap.add_argument("--pairs", type=Path, default=Path("data/dictation/pairs.jsonl"))
     ap.add_argument("--out", type=Path, default=Path("data/dictation"))
     ap.add_argument("--device", default="cuda")
+    ap.add_argument("--shard", default="0/1", help="i/n: speak every n-th request, starting at i")
     a = ap.parse_args()
+    shard, nshard = map(int, a.shard.split("/"))
+    import torch
     from kokoro import KPipeline
+
+    torch.backends.cudnn.enabled = False  # ROCm: MIOpen kernel builds fail for Kokoro's LSTM; plain kernels work
 
     pipes = {lang: KPipeline(lang_code=lang, device=a.device, repo_id="hexgrad/Kokoro-82M") for lang in VOICES}
     rng = random.Random(0)
@@ -42,9 +47,12 @@ def main():
     rows = {"train": [], "test": []}
     for i, p in enumerate(pairs):
         split = p["split"]
+        rng = random.Random(i)  # voice choice depends only on the request, not on the shard
         lang = rng.choice(["a", "a", "b"])
         pool = [v for v in VOICES[lang] if (v in TEST_VOICES) == (split == "test")]
         voice, speed = rng.choice(pool), rng.uniform(0.85, 1.2)
+        if i % nshard != shard:
+            continue
         try:
             chunks = [np.asarray(r.audio, dtype=np.float32) for r in pipes[lang](p["spoken"], voice=voice, speed=speed)]
         except Exception as e:
@@ -61,7 +69,8 @@ def main():
         if i % 500 == 0:
             print(f"spoken {i}/{len(pairs)}", flush=True)
     for split, r in rows.items():
-        with open(a.out / f"{split}.jsonl", "w", encoding="utf-8") as f:
+        name = f"{split}.jsonl" if nshard == 1 else f"{split}.part{shard}.jsonl"
+        with open(a.out / name, "w", encoding="utf-8") as f:
             for x in r:
                 f.write(json.dumps(x, ensure_ascii=False) + "\n")
     print(f"train {len(rows['train'])} clips, test {len(rows['test'])} clips "
