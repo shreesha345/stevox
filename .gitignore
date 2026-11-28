@@ -17,3 +17,9 @@ eval/audio/*.wav
 tests/.e2e_*
 *.log
 .env*
+
+# training (data, checkpoints, cloud state)
+data/
+runs/
+training/cloud/.droplet.json
+secrets*

@@ -135,7 +135,11 @@ class Engine:
         self.verbose = verbose
         t0 = time.perf_counter()
         st_file = self.model_dir / "model.safetensors"
-        cache = Path(cache) if cache else self.model_dir.parent / "stevox-gemma4-e2b-w4.safetensors"
+        if not cache:
+            # keep the original name for the base model (existing installs); other model folders get their own cache
+            name = "stevox-gemma4-e2b-w4" if self.model_dir.name == "gemma-4-E2B-it" else f"stevox-{self.model_dir.name}-w4"
+            cache = self.model_dir.parent / f"{name}.safetensors"
+        cache = Path(cache)
 
         self.processor = AutoProcessor.from_pretrained(self.model_dir)
         config = AutoConfig.from_pretrained(self.model_dir)
@@ -279,12 +283,8 @@ class Engine:
     @torch.inference_mode()
     def generate(self, audio: np.ndarray, system: str, instruction: str, max_new_tokens=256, context: str | None = None):
         """audio: float32 mono 16 kHz in [-1, 1], <= 30 s. Returns (text, stats)."""
-        user = []
-        if context:
-            user.append({"type": "text", "text": f"Earlier instructions (already sent, do NOT repeat or rephrase them):\n{context}\n\nThe audio below is the NEXT part of the speech. Write only the instructions that are new in this audio:"})
-        user += [{"type": "audio", "audio": audio}, {"type": "text", "text": instruction}]
-        messages = [{"role": "system", "content": [{"type": "text", "text": system}]},
-                    {"role": "user", "content": user}]
+        from ..prompts import build_messages
+        messages = build_messages(audio, system, instruction, context)
         t0 = time.perf_counter()
         inputs = self.processor.apply_chat_template(
             messages, add_generation_prompt=True, tokenize=True, return_dict=True, return_tensors="pt",

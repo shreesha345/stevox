@@ -155,7 +155,8 @@ exactly.
 
 stevox runs [`google/gemma-4-E2B-it`](https://huggingface.co/google/gemma-4-E2B-it) and quantizes it locally to int4.
 A model fine-tuned on English speech, from whispered to loud, for both verbatim transcripts and STE instructions is
-in progress. It will be published on Hugging Face and linked here.
+in training. See [training/](training/) for how it is trained, in plain words. It will be published on Hugging Face
+and linked here.
 
 ## Project structure
 
@@ -174,6 +175,7 @@ stevox/
 │   └── __main__.py        # CLI for audio files
 ├── tests/                 # kernels, decoder vs HF, STE filter, hotkey state machine, robustness, launcher
 ├── eval/                  # eval clips + intent / token-savings / latency eval
+├── training/              # fine-tuning: data, whisper-to-loud augmentation, LoRA training, evals (plain-words README)
 ├── tools/                 # native launcher (C), shortcut installer, STE dictionary importer
 ├── docs/images/           # screenshots
 ├── assets/                # icon

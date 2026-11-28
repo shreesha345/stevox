@@ -1,0 +1,16 @@
+# Training runs on a Linux GPU server that already has PyTorch (ROCm or CUDA).
+transformers>=5.24
+peft>=0.15
+accelerate
+datasets>=3.0
+huggingface_hub
+hf_transfer
+safetensors
+soundfile
+scipy
+numpy
+jiwer
+sacrebleu
+kokoro>=0.9
+misaki[en]
+pillow
