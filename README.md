@@ -211,3 +211,8 @@ approved technical verbs, and replaces words only when the replacement is safe.
 
 [Gemma 4](https://ai.google.dev/gemma) by Google DeepMind · [ASD-STE100](https://www.asd-ste100.org/) ·
 Hugging Face Transformers · PySide6
+
+## License
+
+[MIT](LICENSE) for the stevox code. The Gemma 4 model weights are covered by Google's
+[Gemma license](https://ai.google.dev/gemma/terms), and ASD-STE100 is © ASD. Neither is included in this repository.
