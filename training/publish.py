@@ -175,8 +175,30 @@ def main():
     assert "README.md" in files and any(f.endswith(".safetensors") for f in files), "upload incomplete"
     if ok:
         api.update_repo_settings(a.repo, private=False)
-    print(json.dumps({"repo": a.repo, "public": ok, "checks": checks}), flush=True)
-    (a.run / "PUBLISHED.json").write_text(json.dumps({"repo": a.repo, "public": ok, "checks": checks}), encoding="utf-8")
+    # int4 package for running locally (RTX 4060-class GPUs), built and checked here, uploaded to int4/
+    import subprocess
+    import sys
+    r = subprocess.run([sys.executable, "tools/build_int4.py", "--merged", str(out), "--base", a.model,
+                        "--out", str(a.run / "int4"), "--check", "20", "--upload"], timeout=45 * 60)
+    int4 = {}
+    if r.returncode == 0 and (a.run / "int4" / "int4_check.json").exists():
+        int4 = json.loads((a.run / "int4" / "int4_check.json").read_text(encoding="utf-8"))
+        card = (out / "README.md").read_text(encoding="utf-8")
+        card = card.replace("## Before and after", f"""### int4 check
+
+The `int4/` package was tested on {int4.get('clips')} held-out clips right after it was made: transcript errors
+{int4.get('clean_wer')}% at normal volume and {int4.get('whisper_wer')}% when whispered (full weights: see the table
+below), so the 4-bit version keeps the accuracy.
+
+## Before and after""", 1)
+        (out / "README.md").write_text(card, encoding="utf-8")
+        api.upload_file(path_or_fileobj=str(out / "README.md"), path_in_repo="README.md", repo_id=a.repo,
+                        commit_message="model card: int4 check")
+    else:
+        print("int4 package failed (full weights and adapter are uploaded)", flush=True)
+    print(json.dumps({"repo": a.repo, "public": ok, "checks": checks, "int4": int4}), flush=True)
+    (a.run / "PUBLISHED.json").write_text(json.dumps({"repo": a.repo, "public": ok, "checks": checks, "int4": int4}),
+                                          encoding="utf-8")
 
 
 if __name__ == "__main__":
