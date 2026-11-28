@@ -1,0 +1,19 @@
+# environment / large files
+.venv/
+models/
+__pycache__/
+*.pyc
+
+# build output (made by setup.bat / tools/build_launcher.py)
+stevox.exe
+tools/launcher/build/
+*.obj
+*.res
+
+# local data
+ste_dictionary.csv
+vocab.txt
+eval/audio/*.wav
+tests/.e2e_*
+*.log
+.env*

@@ -1,0 +1,14 @@
+# torch: install the CUDA build first, e.g. pip install torch==2.14.1 --index-url https://download.pytorch.org/whl/cu126
+transformers>=5.10.1
+accelerate
+safetensors
+huggingface_hub
+numpy
+scipy
+soundfile
+sounddevice
+keyboard
+pyperclip
+ninja
+pillow
+PySide6

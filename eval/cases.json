@@ -1,0 +1,17 @@
+[
+  {"id": "auth_refactor",
+   "speech": "Um, okay so, basically what I want you to do is, like, go into the login page, the login dot tsx file, and kind of, you know, get rid of all that duplicated session logic and just use the use auth hook instead, if that makes sense.",
+   "must": ["login", "session", "auth"]},
+  {"id": "flag_bug",
+   "speech": "So I was thinking, uh, the parse config function is kind of failing, I think, when you pass the verbose flag. Can you take a look at that and figure out why? Actually, no, wait, it's the quiet flag, not verbose.",
+   "must": ["parse", "config", "quiet"], "must_not": ["verbose"]},
+  {"id": "steps",
+   "speech": "Alright so first, uh, I want you to add a new endpoint called slash health that returns status okay, and then after that, you know, write a unit test for it, and finally update the readme to mention it. Thanks.",
+   "must": ["health", "test", "readme"]},
+  {"id": "perf",
+   "speech": "Hey, could you please, like, leverage numpy instead of that nested for loop in the distance function? It's really really slow, like it takes forever on big arrays, so I need it to be way faster, essentially vectorized.",
+   "must": ["numpy", "distance", "loop"]},
+  {"id": "error_500",
+   "speech": "The API is returning a five hundred error whenever the user ID is null. I mean, it should return a four hundred instead with a clear error message. Can you fix that in the users controller?",
+   "must": ["500", "400", "null"]}
+]
