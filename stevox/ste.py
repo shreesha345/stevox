@@ -272,9 +272,20 @@ def simplify(text: str, dictionary: STEDictionary | None = None) -> STEReport:
 
 
 # Writing rules given to the model. Paraphrased from the publicly described STE principles.
+CLEAR_RULES = """\
+Write it as a clear prompt for an AI coding agent that never heard the speaker:
+- Say what to do, where (file, function, component, endpoint, service) and the result the speaker wants.
+- The first time you use a code name, say what kind of thing it is: "the Kubernetes `ConfigMap` named `app_settings`",
+  "the `getUser` function", "the `/health` endpoint", "the `.env` file".
+- If the speaker gave the problem or the reason (an error, a symptom, a goal), state it in one short sentence.
+- Usually 2 to 5 short sentences. For separate tasks, use a numbered list with one full sentence per step.
+- Do not write a fragment of a few words. Do not pad: no greetings, no "please", no repeated points.
+- Make explicit only what the speaker said or clearly meant. Do not invent file names, numbers or requirements."""
+
 STE_RULES = """\
 Write in Simplified Technical English (ASD-STE100 style):
 - Use the imperative. Start each instruction with a verb: "Add", "Remove", "Change", "Fix", "Make sure".
+  A sentence that states the problem or the goal can come before the instructions.
 - One instruction per sentence. Keep sentences under 20 words.
 - Use active voice. Use simple present tense. Do not use "-ing" verb forms as nouns.
 - Use one word for one meaning. Use common, specific words. Do not use slang, idioms or buzzwords.

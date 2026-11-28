@@ -126,7 +126,7 @@ def _patch_mlp(cls):
 # --------------------------------------------------------------------------- engine
 class Engine:
     def __init__(self, model_dir: str | Path, device: str = "cuda", cache: str | Path | None = None, verbose=True,
-                 fast: bool = True):
+                 fast: bool = True, embeddings: str | Path | None = None):
         from transformers import AutoConfig, AutoProcessor
         from transformers.models.gemma4 import modeling_gemma4 as mg
 
@@ -135,6 +135,13 @@ class Engine:
         self.verbose = verbose
         t0 = time.perf_counter()
         st_file = self.model_dir / "model.safetensors"
+        packaged = self.model_dir / "stevox-w4.safetensors"   # int4 package (fine-tuned model from Hugging Face)
+        if not st_file.exists() and packaged.exists():
+            # the package holds only the int4 weights; the big embedding tables are the original model's
+            st_file = Path(embeddings) if embeddings else self.model_dir.parent / "gemma-4-E2B-it" / "model.safetensors"
+            if not st_file.exists():
+                raise FileNotFoundError(f"{st_file} is needed for the embeddings: run setup.bat first")
+            cache = cache or packaged
         if not cache:
             # keep the original name for the base model (existing installs); other model folders get their own cache
             name = "stevox-gemma4-e2b-w4" if self.model_dir.name == "gemma-4-E2B-it" else f"stevox-{self.model_dir.name}-w4"

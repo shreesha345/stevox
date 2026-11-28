@@ -178,7 +178,7 @@ def main(argv=None):
         relay.call.emit(fn, a)
 
     class Bridge(QObject):  # GUI -> worker (worker slots, queued by thread affinity)
-        job = Signal(object); reconfigure = Signal(bool)
+        job = Signal(object); reconfigure = Signal(bool); switch_model = Signal(str)
     bridge = Bridge()
 
     state = {"ready": False, "recording": False, "target": 0, "target_title": "", "busy": False}
@@ -219,6 +219,7 @@ def main(argv=None):
     main_win = MainWindow(settings, input_devices(),
                           level_fn=lambda: recorder["r"].level if recorder["r"] else 0.0)
     applied = {"mic": (settings.mic_device, settings.keep_mic_open),
+               "weights": paths.model_dir(settings.use_finetuned),
                "model": (settings.use_ste_dictionary, paths.VOCAB.read_text(encoding='utf-8') if paths.VOCAB.exists() else '')}
 
     def set_status(text, icon):
@@ -231,10 +232,12 @@ def main(argv=None):
     # ---------------- worker thread
     thread = QThread()
     worker = Worker(settings.use_ste_dictionary)
+    worker.model_dir = paths.model_dir(settings.use_finetuned)
     worker.moveToThread(thread)
     thread.started.connect(worker.load)
     bridge.job.connect(worker.convert)
     bridge.reconfigure.connect(worker.reconfigure)
+    bridge.switch_model.connect(worker.switch_model)
 
     def on_ready(msg):
         state["ready"] = True
@@ -389,6 +392,12 @@ def main(argv=None):
         if model != applied["model"]:
             applied["model"] = model
             bridge.reconfigure.emit(s.use_ste_dictionary)
+        weights = paths.model_dir(s.use_finetuned)
+        if weights != applied["weights"]:
+            applied["weights"] = weights
+            state["ready"] = False
+            set_status("Loading model...", "loading")
+            bridge.switch_model.emit(str(weights))
         try:
             set_start_with_windows(s.start_with_windows)
         except Exception:

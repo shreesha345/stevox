@@ -495,6 +495,8 @@ class MainWindow(QWidget):
                                                            "the key press is included."),
             ("save_transcript", "Also keep what you said", "Writes the exact transcript right after pasting the "
                                                             "instruction and shows it in History. Pasting stays just as fast."),
+            ("use_finetuned", "Use the fine-tuned model", "The stevox version of Gemma 4 E2B, trained to hear whispers and "
+                                                          "quiet speech. Get it with: python tools/get_model.py"),
             ("sounds", "Sound effects", "Soft start/stop sounds."),
             ("show_idle_pill", "Show the idle pill", "A small bar at the bottom of the screen while stevox waits."),
             ("start_with_windows", "Start with Windows", "Launch stevox in the tray when you sign in."),

@@ -19,7 +19,7 @@ from pathlib import Path
 import torch
 from transformers import AutoModelForImageTextToText, AutoProcessor
 
-from stevox.ste import STE_RULES, STEDictionary, simplify
+from stevox.ste import CLEAR_RULES, STE_RULES, STEDictionary, simplify
 
 STACKS = ["Python", "FastAPI", "Django", "Flask", "pandas and numpy", "PyTorch", "React", "Next.js", "TypeScript",
           "Node.js and Express", "Vue", "Svelte", "Go", "Rust", "Java Spring", "Kotlin Android", "Swift iOS", "C++",
@@ -48,7 +48,9 @@ SPOKEN: exactly what the developer says out loud. Natural, messy speech: filler 
 you know, kind of, I mean), repetition, hedging, buzzwords, self-corrections ("no wait, I mean ..."), vague words.
 Say code names the way people say them out loud: "the get user function", "user underscore id", "the dot env file",
 "index dot ts", "five hundred error". Between 15 and 110 words. Plain text only, no markdown, no quotes.
-WRITTEN: the instruction the coding agent should receive. Follow these rules:
+WRITTEN: the instruction the coding agent should receive.
+{clear}
+Also follow these rules:
 {rules}
 - Apply self-corrections: keep only the final version of what the speaker wanted.
 - Keep every number, status code, name and constraint. Write numbers as digits.
@@ -71,7 +73,7 @@ def parse(text: str) -> list[dict]:
         lines = [simplify(l.strip(), _CLEAN).text for l in written.strip().splitlines() if l.strip()]
         written = "\n".join(l for l in lines if l)
         ns, nw = len(spoken.split()), len(written.split())
-        if 12 <= ns <= 130 and 2 <= nw <= max(8, int(ns * 0.8)) and "SPOKEN" not in written:
+        if 12 <= ns <= 130 and 8 <= nw <= max(40, int(ns * 1.2)) and "SPOKEN" not in written:
             out.append({"spoken": spoken, "written": written})
     return out
 
@@ -97,7 +99,7 @@ def main():
         prompts, meta = [], []
         for _ in range(a.batch):
             m = dict(stack=rng.choice(STACKS), task=rng.choice(TASKS), style=rng.choice(STYLES))
-            msg = [{"role": "user", "content": [{"type": "text", "text": PROMPT.format(n=a.per_prompt, rules=STE_RULES, **m)}]}]
+            msg = [{"role": "user", "content": [{"type": "text", "text": PROMPT.format(n=a.per_prompt, clear=CLEAR_RULES, rules=STE_RULES, **m)}]}]
             prompts.append(proc.apply_chat_template(msg, add_generation_prompt=True, tokenize=False))
             meta.append(m)
         enc = tok(prompts, return_tensors="pt", padding=True, add_special_tokens=False).to("cuda")

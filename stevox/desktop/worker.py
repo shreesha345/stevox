@@ -21,19 +21,21 @@ class Worker(QObject):
         self.use_dict = use_dict
         self.conv = None
         self.engine = None
+        self.model_dir = paths.MODEL_DIR
 
     @Slot()
     def load(self):
         try:
             t = time.time()
             from ..runtime.engine import Engine
-            self.engine = Engine(paths.MODEL_DIR)
+            self.engine = Engine(self.model_dir)
             self._make_converter()
             # warm-up: allocator pools, cuBLAS handles, audio encoder
             sr = 16000
             tone = (np.sin(np.arange(sr) / 7) * 0.2).astype(np.float32)
             self.conv(tone)
-            self.ready.emit(f"Ready ({time.time() - t:.0f}s)")
+            tuned = " · fine-tuned" if self.model_dir != paths.MODEL_DIR else ""
+            self.ready.emit(f"Ready ({time.time() - t:.0f}s){tuned}")
         except Exception:
             self.failed.emit(traceback.format_exc())
 
@@ -41,6 +43,17 @@ class Worker(QObject):
         from ..pipeline import Converter
         d = paths.STE_DICT if (self.use_dict and paths.STE_DICT.exists()) else None
         self.conv = Converter(self.engine, d, paths.VOCAB)
+
+    @Slot(str)
+    def switch_model(self, model_dir: str):
+        """Load another model folder (original or fine-tuned) on this same thread."""
+        import gc
+        import torch
+        self.engine = self.conv = None
+        gc.collect()
+        torch.cuda.empty_cache()
+        self.model_dir = type(paths.MODEL_DIR)(model_dir)
+        self.load()
 
     @Slot(bool)
     def reconfigure(self, use_dict: bool):

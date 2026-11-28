@@ -46,6 +46,7 @@ def main():
     pairs = [json.loads(l) for l in open(a.pairs, encoding="utf-8")]
     rows = {"train": [], "test": []}
     for i, p in enumerate(pairs):
+        p["spoken"] = " ".join(p["spoken"].replace("`", "").replace("*", "").split())  # nobody says markdown out loud
         split = p["split"]
         rng = random.Random(i)  # voice choice depends only on the request, not on the shard
         lang = rng.choice(["a", "a", "b"])

@@ -143,7 +143,7 @@ def main():
     from transformers import AutoProcessor
     from .train import load_model
     model = PeftModel.from_pretrained(load_model(a.model, device="cpu"), str(adapter)).merge_and_unload()
-    model.save_pretrained(out, safe_serialization=True, max_shard_size="5GB")
+    model.save_pretrained(out, safe_serialization=True, max_shard_size="20GB")
     AutoProcessor.from_pretrained(a.model).save_pretrained(out)
     for f in ("generation_config.json", "chat_template.jinja", "chat_template.json"):
         if (Path(a.model) / f).exists():

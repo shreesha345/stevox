@@ -45,8 +45,9 @@ def main():
         assert (bl["attention_mask"][:, -1] == 1).all(), "left padding must end with real tokens"
         print("batch:", {k: tuple(v.shape) for k, v in b.items()})
     pairs = parse("SPOKEN: um so like can you uh rename the get user function to fetch user please\n"
-                  "WRITTEN: Rename `getUser` to `fetchUser`.\n===\nSPOKEN: too short\nWRITTEN: x\n===")
-    assert len(pairs) == 1 and pairs[0]["written"] == "Rename `getUser` to `fetchUser`.", pairs
+                  "WRITTEN: Rename the `getUser` function to `fetchUser`. Update all code that calls it.\n===\n"
+                  "SPOKEN: too short\nWRITTEN: x\n===")
+    assert len(pairs) == 1 and pairs[0]["written"].startswith("Rename the `getUser` function"), pairs
     s = score([Row("x", "transcript", "Hello there world", "speech"), Row("x", "instruction", "Return `400` when id is 5.", "dictation")],
               ["hello their world", "Return `400` when id is 5."])
     assert s["speech_wer"] > 0 and s["instr_code_names"] == 100 and s["instr_numbers"] == 100, s

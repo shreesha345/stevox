@@ -18,6 +18,7 @@ class Settings:
     show_idle_pill: bool = True
     start_with_windows: bool = False
     save_transcript: bool = True
+    use_finetuned: bool = True        # the stevox fine-tuned model (better with whispers), when downloaded
     min_hold_ms: int = 300            # shorter taps are ignored (accidental presses)
 
     @classmethod

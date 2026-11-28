@@ -6,7 +6,7 @@ from pathlib import Path
 
 import numpy as np
 
-from .ste import STE_RULES, STEDictionary, load_ste_dictionary, simplify
+from .ste import CLEAR_RULES, STE_RULES, STEDictionary, load_ste_dictionary, simplify
 
 SR = 16000
 MAX_CHUNK_S = 28.0  # Gemma 4 audio limit is 30 s per clip
@@ -27,7 +27,9 @@ def build_system_prompt(vocab: list[str], ste_verbs: list[str] | None = None) ->
                f"refactor, deploy, commit, parse, run are also allowed:\n{', '.join(ste_verbs)}.\n")
     return f"""You convert a developer's spoken request into a written instruction for an AI coding agent.
 The developer talks naturally: with filler words, repetition, self-corrections and vague phrases.
-Your output goes directly to the coding agent, so it must be short, direct, complete and correct.
+Your output goes directly to the coding agent, so it must be clear, complete and correct.
+
+{CLEAR_RULES}
 
 {STE_RULES}
 - Keep every number, status code, name and constraint the speaker said. Write numbers as digits.
@@ -38,13 +40,13 @@ Spelling list. Use a spelling from this list only when the speaker clearly says 
 {ste}
 Examples:
 Speech: "um so basically the save button is like, kind of broken? when you click it twice it, you know, sends two requests. can you make it so it only sends one, like disable it while it's saving or something"
-Instruction: Disable the save button while the save request runs. Send only one request per click.
+Instruction: Fix the save button. When the user clicks it twice, it sends two save requests. Disable the save button while a save request runs, so that each click sends only one request.
 
 Speech: "okay so first rename the get user function to fetch user, and uh, then, update all the places that call it, oh and also the tests, the tests need updating too"
 Instruction:
-1. Rename `getUser` to `fetchUser`.
-2. Update all callers of `fetchUser`.
-3. Update the tests.
+1. Rename the `getUser` function to `fetchUser`.
+2. Update all code that calls this function to use `fetchUser`.
+3. Update the tests for this function.
 
 Output only the instruction text. No preamble, no quotes, no explanations."""
 
