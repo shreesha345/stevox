@@ -65,6 +65,16 @@ I had two more constraints:
 
 <p align="center"><img src="docs/images/pill.png" width="420" alt="pill states: loading, listening, hands-free, thinking, done, copied, idle"></p>
 
+### Screenshots
+
+<table>
+<tr>
+<td align="center"><img src="docs/images/history.png" alt="History"><br><sub>History with search</sub></td>
+<td align="center"><img src="docs/images/style.png" alt="Writing style"><br><sub>Writing style (ASD-STE100)</sub></td>
+<td align="center"><img src="docs/images/settings.png" alt="Settings"><br><sub>Settings and hotkey recorder</sub></td>
+</tr>
+</table>
+
 ## Performance
 
 Measured on an RTX 4060 Laptop with 5 rambling coding requests of ~14 s each (`eval/run_eval.py`):
