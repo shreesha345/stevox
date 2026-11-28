@@ -17,6 +17,7 @@ class Settings:
     sounds: bool = True
     show_idle_pill: bool = True
     start_with_windows: bool = False
+    save_transcript: bool = True
     min_hold_ms: int = 300            # shorter taps are ignored (accidental presses)
 
     @classmethod

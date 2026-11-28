@@ -151,6 +151,7 @@ class Converter:
             audio = audio.mean(-1)
         audio = normalize_level(audio)
         chunks = split_on_silence(audio)
+        self.last_chunks = chunks
         if not chunks:
             return Result("", "")
         parts, stats, context = [], [], None
@@ -169,8 +170,12 @@ class Converter:
             unapproved += r.unapproved
         res = Result("\n".join(l for l in final_lines if l.strip()), raw, stats, unapproved)
         if transcript:
-            res.transcript = " ".join(self.engine.generate(c, RAW_SYSTEM, RAW_INSTRUCTION)[0] for c in chunks)
+            res.transcript = self.transcribe_last()
         return res
+
+    def transcribe_last(self) -> str:
+        """Exact words of the last converted audio (same chunks, transcript prompt)."""
+        return " ".join(self.engine.generate(c, RAW_SYSTEM, RAW_INSTRUCTION)[0] for c in getattr(self, "last_chunks", []))
 
 
 def _resample(x: np.ndarray, sr_in: int, sr_out: int) -> np.ndarray:

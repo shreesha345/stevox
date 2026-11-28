@@ -28,6 +28,21 @@ API = "https://api.devcloud.amd.com/v2"
 SIZE, REGION, IMAGE = "gpu-mi300x1-192gb-devcloud", "atl1", "amddeveloperclou-pytorch2100rocm7"
 KEYS = ("HF_TOKEN", "DEVCLOUD_TOKEN", "RESEND_KEY", "NOTIFY_EMAIL")
 REMOTE = "/root/stevox"
+PORT = "443"   # many networks block SSH's port 22; the server also listens on 443 (set up at boot below)
+USER_DATA = r"""#!/bin/bash
+# add port 443 next to 22; Ubuntu 24.04 turns sshd_config Port lines into the ssh.socket listeners itself
+cp /etc/ssh/sshd_config /root/sshd_config.bak
+grep -q '^Port 443' /etc/ssh/sshd_config || printf '
+Port 22
+Port 443
+' >> /etc/ssh/sshd_config
+systemctl daemon-reload
+systemctl restart ssh.socket 2>/dev/null; systemctl restart ssh 2>/dev/null
+sleep 5
+if ! ss -ltn | grep -q ':22 '; then   # never lock ourselves out: undo if port 22 is not listening
+  cp /root/sshd_config.bak /etc/ssh/sshd_config; systemctl daemon-reload; systemctl restart ssh.socket ssh
+fi
+"""
 
 
 def read_env(path) -> dict:
@@ -49,7 +64,7 @@ def api(method, path, token, body=None):
 
 
 def ssh(ip, cmd, check=True, capture=False):
-    args = ["ssh", "-o", "StrictHostKeyChecking=accept-new", "-o", "ConnectTimeout=15", "-o", "BatchMode=yes",
+    args = ["ssh", "-p", PORT, "-o", "StrictHostKeyChecking=accept-new", "-o", "ServerAliveInterval=30", "-o", "ConnectTimeout=15", "-o", "BatchMode=yes",
             f"root@{ip}", cmd]
     r = subprocess.run(args, capture_output=capture, text=True)
     if check and r.returncode:
@@ -58,7 +73,7 @@ def ssh(ip, cmd, check=True, capture=False):
 
 
 def scp(ip, src, dst):
-    subprocess.run(["scp", "-o", "StrictHostKeyChecking=accept-new", "-o", "BatchMode=yes", str(src), f"root@{ip}:{dst}"],
+    subprocess.run(["scp", "-P", PORT, "-o", "StrictHostKeyChecking=accept-new", "-o", "BatchMode=yes", str(src), f"root@{ip}:{dst}"],
                    check=True)
 
 
@@ -80,7 +95,8 @@ def create(a):
     if not key:
         raise SystemExit("this PC's SSH key is not registered on the AMD cloud account")
     d = api("POST", "/droplets", sec["DEVCLOUD_TOKEN"], {"name": "stevox-train", "region": REGION, "size": SIZE,
-                                                         "image": IMAGE, "ssh_keys": [key], "tags": ["stevox"]})["droplet"]
+                                                         "image": IMAGE, "ssh_keys": [key], "tags": ["stevox"],
+                                                         "user_data": USER_DATA})["droplet"]
     cap_end = int(time.time() + a.hours * 3600)
     STATE.write_text(json.dumps({"id": d["id"], "cap_end": cap_end, "secrets": str(a.secrets)}))
     print(f"created droplet {d['id']} (${1.99 * a.hours:.0f} max, deleted at cap {time.ctime(cap_end)}); waiting for IP...")

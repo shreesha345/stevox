@@ -33,6 +33,27 @@ def append_history(entry: dict):
         f.write(json.dumps(entry, ensure_ascii=False) + "\n")
 
 
+def _esc(t: str) -> str:
+    import html
+    return html.escape(t)
+
+
+def update_history(ts: float, **fields):
+    if not paths.HISTORY.exists():
+        return
+    lines = paths.HISTORY.read_text(encoding="utf-8").splitlines()
+    for i in range(len(lines) - 1, max(-1, len(lines) - 50), -1):
+        try:
+            r = json.loads(lines[i])
+        except Exception:
+            continue
+        if r.get("ts") == ts:
+            r.update(fields)
+            lines[i] = json.dumps(r, ensure_ascii=False)
+            paths.HISTORY.write_text("\n".join(lines) + "\n", encoding="utf-8")
+            return
+
+
 def _when(ts: float) -> str:
     d = time.time() - ts
     if d < 60:
@@ -89,11 +110,25 @@ class EntryCard(QFrame):
         body.setTextInteractionFlags(Qt.TextSelectableByMouse)
         body.setStyleSheet("font-size: 10.5pt; line-height: 140%;")
         lay.addWidget(body)
+        self.transcript = r.get("transcript", "")
+        if self.transcript and not compact:
+            row = QHBoxLayout()
+            said = label(f"<span style='color:{MUTED}'>You said:</span> <i>{_esc(self.transcript)}</i>", "small", True)
+            said.setTextFormat(Qt.RichText)
+            said.setTextInteractionFlags(Qt.TextSelectableByMouse)
+            row.addWidget(said, 1)
+            self.copy_t = QPushButton("Copy transcript")
+            self.copy_t.setObjectName("ghost")
+            self.copy_t.setCursor(Qt.PointingHandCursor)
+            self.copy_t.clicked.connect(lambda: self._copy(self.transcript, self.copy_t, "Copy transcript"))
+            row.addWidget(self.copy_t, 0, Qt.AlignTop)
+            lay.addLayout(row)
 
-    def _copy(self):
-        QGuiApplication.clipboard().setText(self.text)
-        self.copy.setText("Copied")
-        QTimer.singleShot(1200, lambda: self.copy.setText("Copy"))
+    def _copy(self, text=None, button=None, label_text="Copy"):
+        button = button or self.copy
+        QGuiApplication.clipboard().setText(text if isinstance(text, str) else self.text)
+        button.setText("Copied")
+        QTimer.singleShot(1200, lambda: button.setText(label_text))
 
 
 def stat_card(title: str, value: str, sub: str = "") -> tuple[QFrame, object]:
@@ -458,6 +493,8 @@ class MainWindow(QWidget):
             ("auto_paste", "Paste into the active app", "Otherwise the text is only copied to the clipboard."),
             ("keep_mic_open", "Never clip the first word", "Keeps the microphone open so audio from just before "
                                                            "the key press is included."),
+            ("save_transcript", "Also keep what you said", "Writes the exact transcript right after pasting the "
+                                                            "instruction and shows it in History. Pasting stays just as fast."),
             ("sounds", "Sound effects", "Soft start/stop sounds."),
             ("show_idle_pill", "Show the idle pill", "A small bar at the bottom of the screen while stevox waits."),
             ("start_with_windows", "Start with Windows", "Launch stevox in the tray when you sign in."),
@@ -519,7 +556,7 @@ class MainWindow(QWidget):
     def _fill_history(self, rows):
         self._clear_layout(self.hist_box)
         q = self.search.text().strip().lower()
-        shown = [r for r in rows if q in r.get("text", "").lower()] if q else rows
+        shown = [r for r in rows if q in (r.get("text", "") + " " + r.get("transcript", "")).lower()] if q else rows
         self.hist_sub.setText(f"{len(shown)} of {len(rows)} dictations" if q else f"{len(rows)} dictations")
         if not shown:
             self.hist_box.addWidget(self._empty("No matches." if q else "Your dictations will appear here."))

@@ -127,7 +127,7 @@ def main(argv=None):
     from .hotkey import Hotkey
     from .overlay import Pill
     from .settings import Settings
-    from .mainwindow import MainWindow, append_history
+    from .mainwindow import MainWindow, append_history, update_history
     from .theme import QSS
     from .worker import Worker
 
@@ -293,6 +293,7 @@ def main(argv=None):
         pill.set_state("thinking")
         set_status("Thinking", "busy")
         bridge.job.emit({"audio": audio, "spoken_s": audio.size / 16000, "ts": time.time(),
+                         "want_transcript": settings.save_transcript,
                          "target": state["target"], "app": state["target_title"]})
 
     def on_result(job):
@@ -352,6 +353,14 @@ def main(argv=None):
             pill.set_state("copied", "Copied  ·  press Ctrl+V to paste", hold_s=2.5)
 
     worker.result.connect(lambda job: gui(on_result, job))
+
+    def on_transcript(t):
+        update_history(t["ts"], transcript=t["transcript"])
+        print(f"TRANSCRIPT | {t['transcript']!r}", flush=True)
+        if main_win.isVisible():
+            main_win.refresh()
+
+    worker.transcript.connect(lambda t: gui(on_transcript, t))
 
     hk = Hotkey(settings.hotkey, lambda: gui(start_rec), lambda: gui(stop_rec), lambda: gui(cancel_rec),
                 lambda: gui(lock_rec), settings.min_hold_ms)

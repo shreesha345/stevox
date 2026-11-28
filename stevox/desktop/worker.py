@@ -14,6 +14,7 @@ class Worker(QObject):
     ready = Signal(str)          # status text
     failed = Signal(str)
     result = Signal(object)      # dict
+    transcript = Signal(object)  # {"ts": ..., "transcript": ...}, sent after the result
 
     def __init__(self, use_dict: bool):
         super().__init__()
@@ -57,6 +58,8 @@ class Worker(QObject):
                        latency=time.time() - t, out_tokens=len(tok(r.text)["input_ids"]) if r.text else 0)
             job.pop("audio", None)
             self.result.emit(job)
+            if job.get("want_transcript") and r.text:
+                self.transcript.emit({"ts": job["ts"], "transcript": self.conv.transcribe_last()})
         except Exception:
             job.pop("audio", None)
             job.update(text="", error=traceback.format_exc())
